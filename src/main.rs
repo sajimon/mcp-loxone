@@ -256,7 +256,7 @@ async fn main() -> Result<()> {
             let user = loxone_user.to_string();
             let pass = loxone_password.to_string();
             async move {
-                use loxone_mcp_rust::client::{ClientContext, LoxoneHttpClient};
+                use loxone_mcp_rust::client::{ClientContext, LoxoneClient, LoxoneHttpClient};
                 use loxone_mcp_rust::config::credentials::LoxoneCredentials;
                 use loxone_mcp_rust::services::SensorTypeRegistry;
 
@@ -279,13 +279,19 @@ async fn main() -> Result<()> {
                     public_key: None,
                 };
 
-                let client = LoxoneHttpClient::new(loxone_cfg, credentials)
+                let mut client = LoxoneHttpClient::new(loxone_cfg, credentials)
                     .await
                     .map_err(|e| {
                         loxone_mcp_rust::LoxoneError::connection(format!(
                             "Failed to create client: {e}"
                         ))
                     })?;
+
+                client.connect().await.map_err(|e| {
+                    loxone_mcp_rust::LoxoneError::connection(format!(
+                        "Failed to connect to Loxone Miniserver: {e}"
+                    ))
+                })?;
 
                 let context = Arc::new(ClientContext::new());
                 let client_arc: Arc<dyn loxone_mcp_rust::client::LoxoneClient> = Arc::new(client);
