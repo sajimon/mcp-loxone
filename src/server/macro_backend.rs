@@ -15,6 +15,15 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 use tracing::{info, warn};
 
+const LIGHT_CONTROL_TYPES: &[&str] = &[
+    "Switch",
+    "Dimmer",
+    "LightController",
+    "LightControllerV2",
+    "ColorPicker",
+    "ColorPickerV2",
+];
+
 /// Loxone MCP Server with macro-based tool definitions
 ///
 /// This struct holds the context needed for tool execution and uses
@@ -244,7 +253,6 @@ impl LoxoneMcpServer {
         };
 
         let client = self.get_client()?;
-        let light_types = &["Switch", "Dimmer", "LightController", "ColorPicker"];
 
         match scope.to_lowercase().as_str() {
             "device" => {
@@ -275,8 +283,11 @@ impl LoxoneMcpServer {
                     .map_err(|e| format!("Failed to get structure: {e}"))?;
                 let room_uuid = Self::resolve_room_uuid(&structure, room_name)
                     .ok_or_else(|| format!("Room '{room_name}' not found"))?;
-                let controls =
-                    Self::find_controls_by_type_in_room(&structure, &room_uuid, light_types);
+                let controls = Self::find_controls_by_type_in_room(
+                    &structure,
+                    &room_uuid,
+                    LIGHT_CONTROL_TYPES,
+                );
                 if controls.is_empty() {
                     return Err(format!("No lights found in room '{room_name}'"));
                 }
@@ -320,7 +331,7 @@ impl LoxoneMcpServer {
                     .get_structure()
                     .await
                     .map_err(|e| format!("Failed to get structure: {e}"))?;
-                let controls = Self::find_controls_by_type(&structure, light_types);
+                let controls = Self::find_controls_by_type(&structure, LIGHT_CONTROL_TYPES);
                 if controls.is_empty() {
                     return Err("No lights found in the system".to_string());
                 }
@@ -383,10 +394,7 @@ impl LoxoneMcpServer {
         for (uuid, control) in &structure.controls {
             let control_type = control.get("type").and_then(|v| v.as_str()).unwrap_or("");
 
-            if matches!(
-                control_type,
-                "Switch" | "Dimmer" | "LightController" | "ColorPicker"
-            ) {
+            if LIGHT_CONTROL_TYPES.contains(&control_type) {
                 light_uuids.push(uuid.clone());
                 light_info.push((uuid.clone(), control.clone()));
             }
